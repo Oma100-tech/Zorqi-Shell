@@ -53,7 +53,7 @@ def handle(name, args):
             if git('status', '--porcelain', cwd=checkout):
                 raise RuntimeError('Update checkout has local changes; refusing to overwrite them.')
             git('pull', '--ff-only', cwd=checkout)
-        installer = checkout / 'Zorqi' / 'Zorqi-Installer' / 'linux_install.py'
+        installer = checkout / 'Zorqi' / 'Zorqi_Installer' / 'linux_install.py'
         if not installer.is_file():
             raise RuntimeError('GitHub does not contain the new installer yet. Publish these changes first.')
         metadata = Path(__file__).with_name('installation.json')
