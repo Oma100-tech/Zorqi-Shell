@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+RELEASES = 'https://github.com/Oma100-tech/Zorqi-Shell/releases'
 REPOSITORY = 'https://github.com/Oma100-tech/Zorqi-Shell.git'
 STATE = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'zorqi-updates'
 
@@ -34,7 +35,7 @@ def handle(name, args):
             print(f'Usage: {name}')
             return 2
         if getattr(sys, 'frozen', False):
-            print('EXE builds: download the latest installer from ' + REPOSITORY + '/releases')
+            print('EXE builds: download the latest installer from ' + RELEASES)
             return 0
         if name == 'update-check':
             remote = git('ls-remote', REPOSITORY, 'HEAD').split()[0]

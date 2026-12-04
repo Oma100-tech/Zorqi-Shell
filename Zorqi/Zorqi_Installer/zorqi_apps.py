@@ -1,7 +1,9 @@
 """Optional graphical apps bundled with Zorqi."""
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import re
 import subprocess
 import sys
@@ -73,6 +75,7 @@ class UpdateCenter:
         self.release = None
         self.asset = None
         self.busy = False
+        self.events = SimpleQueue()
 
         frame = ttk.Frame(root, padding=24)
         frame.pack(fill='both', expand=True)
@@ -105,11 +108,17 @@ class UpdateCenter:
         self.details.configure(state='disabled')
 
     def post(self, callback, *args):
-        try:
-            if self.root.winfo_exists():
-                self.root.after(0, callback, *args)
-        except tk.TclError:
-            pass
+        self.events.put((callback, args))
+
+    def process_events(self):
+        while True:
+            try:
+                callback, args = self.events.get_nowait()
+            except Empty:
+                break
+            callback(*args)
+        if self.busy:
+            self.root.after(50, self.process_events)
 
     def check(self):
         if self.busy:
@@ -117,6 +126,7 @@ class UpdateCenter:
         self.busy = True
         self.check_button.configure(state='disabled')
         self.status.set('Checking GitHub releases...')
+        self.progress.configure(mode='indeterminate', value=0)
         self.progress.start(12)
 
         def worker():
@@ -124,11 +134,12 @@ class UpdateCenter:
                 release = github_json(LATEST_RELEASE_API)
                 asset = latest_windows_installer(release)
                 error = None
-            except (OSError, ValueError, URLError) as exc:
+            except (OSError, ValueError, HTTPException) as exc:
                 release, asset, error = None, None, str(exc)
             self.post(self.finish_check, release, asset, error)
 
         threading.Thread(target=worker, daemon=True).start()
+        self.root.after(50, self.process_events)
 
     def finish_check(self, release, asset, error):
         self.progress.stop()
@@ -189,17 +200,21 @@ class UpdateCenter:
                             break
                         output.write(chunk)
                         downloaded += len(chunk)
-                        self.post(self.progress.configure, value=downloaded)
+                        self.post(self.progress.configure, {'value': downloaded})
                 if temporary.stat().st_size != int(self.asset.get('size', -1)):
                     raise ValueError('Downloaded file size did not match the GitHub release asset.')
                 temporary.replace(destination)
                 error = None
-            except (OSError, ValueError, KeyError, URLError) as exc:
-                temporary.unlink(missing_ok=True)
+            except (OSError, ValueError, KeyError, HTTPException) as exc:
                 error = str(exc)
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError as cleanup_error:
+                    error += f'\nCould not remove the partial download: {cleanup_error}'
             self.post(self.finish_download, destination, error)
 
         threading.Thread(target=worker, daemon=True).start()
+        self.root.after(50, self.process_events)
 
     def finish_download(self, destination, error):
         self.progress.stop()
