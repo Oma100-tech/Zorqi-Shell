@@ -86,7 +86,7 @@ class AppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             def fake_git(*args, cwd=None):
                 if args[0] == 'clone':
-                    installer = Path(args[-1]) / 'Zorqi' / 'Zorqi-Installer' / 'linux_install.py'
+                    installer = Path(args[-1]) / 'Zorqi' / 'Zorqi_Installer' / 'linux_install.py'
                     installer.parent.mkdir(parents=True)
                     installer.touch()
                 return ''
