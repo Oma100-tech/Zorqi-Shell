@@ -109,3 +109,4 @@ python Zorqi-Installer/build_windows.py
 This builds `dist/Zorqi.exe` and `dist/Zorqi-Setup.exe`, checks that both files exist, and smoke-tests the terminal executable. The **Build Zorqi apps** GitHub Actions workflow uses the same script. Download the `Zorqi-Windows` workflow artifact after a successful run. These changes must be pushed before GitHub can build them.
 
 The app was previously called PowerShell30. Existing installations keep their old launchers until removed; install again to create the Zorqi launcher. The GitHub repository URL remains unchanged.
+end.....
