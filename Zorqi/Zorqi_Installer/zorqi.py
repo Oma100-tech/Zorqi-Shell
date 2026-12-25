@@ -141,6 +141,58 @@ def package_command(action):
     return []
 
 
+def steam_directories():
+    """Yield existing, distinct Steam installation/configuration directories."""
+    home = Path.home()
+    candidates = []
+    if sys.platform == 'win32':
+        # Steam records its installation path in the registry, including custom locations.
+        try:
+            import winreg
+            locations = (
+                (winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamPath', 0),
+                (winreg.HKEY_LOCAL_MACHINE, r'Software\Valve\Steam', 'InstallPath', winreg.KEY_WOW64_32KEY),
+                (winreg.HKEY_LOCAL_MACHINE, r'Software\Valve\Steam', 'InstallPath', winreg.KEY_WOW64_64KEY),
+            )
+            for hive, key, value, view in locations:
+                try:
+                    with winreg.OpenKey(hive, key, 0, winreg.KEY_READ | view) as handle:
+                        location, _ = winreg.QueryValueEx(handle, value)
+                    if isinstance(location, str) and location.strip():
+                        location = Path(os.path.expandvars(location))
+                        if location.is_absolute():
+                            candidates.append(location)
+                except OSError:
+                    continue
+        except ImportError:
+            pass
+        for variable in ('ProgramFiles(x86)', 'ProgramFiles', 'ProgramW6432'):
+            root = os.environ.get(variable)
+            if root:
+                candidates.append(Path(root) / 'Steam')
+    elif sys.platform == 'darwin':
+        candidates.append(home / 'Library' / 'Application Support' / 'Steam')
+    else:
+        candidates.extend(home / suffix for suffix in (
+            '.steam/steam', '.local/share/Steam', '.var/app/com.valvesoftware.Steam/data/Steam',
+        ))
+        data_home = os.environ.get('XDG_DATA_HOME')
+        if data_home and Path(data_home).is_absolute():
+            candidates.append(Path(data_home) / 'Steam')
+
+    seen = set()
+    for path in candidates:
+        try:
+            if not path.is_dir():
+                continue
+            canonical = os.path.normcase(str(path.resolve()))
+        except (OSError, RuntimeError):
+            continue
+        if canonical not in seen:
+            seen.add(canonical)
+            yield path
+
+
 def run_command(words):
     if not words:
         return 0
@@ -181,10 +233,12 @@ def run_command(words):
             print(str(exc), file=sys.stderr)
             return 1
     if name == 'steam-paths':
-        for suffix in ('.steam/steam', '.local/share/Steam', '.var/app/com.valvesoftware.Steam/data/Steam'):
-            path = Path.home() / suffix
-            if path.exists():
-                print(path)
+        paths = list(steam_directories())
+        if not paths:
+            print('No Steam directory found.', file=sys.stderr)
+            return 1
+        for path in paths:
+            print(path)
         return 0
     if name in ('packages', 'package-search'):
         command = package_command(name)
